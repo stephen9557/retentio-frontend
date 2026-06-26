@@ -206,7 +206,10 @@ class DeckStudyBloc extends Cubit<DeckStudyState> {
         isLoading: false,
         isHide: false,
         loadingPhase: DeckStudyLoadingPhase.loaded,
-        refreshedCardsCount: result.refreshedCardsCount,
+        clearRefreshedCardsCount: state.activeTagId != null,
+        refreshedCardsCount: state.activeTagId != null
+            ? null
+            : result.refreshedCardsCount,
         minInterval: 0,
         maxInterval: 0,
         selectedInterval: 0,
