@@ -11,6 +11,7 @@ typedef LoadNextDueCardFn =
     Future<CardDetail?> Function(String deckId, {String? tagId});
 typedef LoadDeckTagsFn = Future<List<Tag>> Function({required String deckId});
 typedef GetDeckDetailFn = Future<Deck> Function(String deckId);
+typedef GetCardsCountFn = Future<int?> Function(String deckId, {String? tagId});
 
 Future<List<Tag>> _defaultLoadDeckTags({required String deckId}) =>
     TagService.of.getTags(usedOn: 'fact', deckId: deckId);
@@ -23,15 +24,18 @@ class DeckStudyLegacyServiceRepository implements DeckStudyRepository {
     LoadNextDueCardFn? loadNextDueCardFn,
     LoadDeckTagsFn? loadDeckTagsFn,
     GetDeckDetailFn? getDeckDetailFn,
+    GetCardsCountFn? getCardsCountFn,
   }) : _deckService = deckService ?? DeckService.of,
        _loadNextDueCardFn = loadNextDueCardFn ?? CardService.getNextDueCard,
        _loadDeckTagsFn = loadDeckTagsFn ?? _defaultLoadDeckTags,
-       _getDeckDetailFn = getDeckDetailFn;
+       _getDeckDetailFn = getDeckDetailFn,
+       _getCardsCountFn = getCardsCountFn ?? CardService.getCardsCount;
 
   final DeckService _deckService;
   final LoadNextDueCardFn _loadNextDueCardFn;
   final LoadDeckTagsFn _loadDeckTagsFn;
   final GetDeckDetailFn? _getDeckDetailFn;
+  final GetCardsCountFn _getCardsCountFn;
 
   @override
   Future<DeckStudyLoadResult> loadNextDueCard({
@@ -54,12 +58,22 @@ class DeckStudyLegacyServiceRepository implements DeckStudyRepository {
       response = null;
     }
 
+    final tagCardsCount = tagId != null
+        ? await _loadTagCardsCount(deckId, tagId)
+        : null;
+
     if (response != null) {
-      return DeckStudyLoadResult(cardDetail: response);
+      return DeckStudyLoadResult(
+        cardDetail: response,
+        refreshedCardsCount: tagCardsCount,
+      );
     }
 
     if (tagId != null) {
-      return const DeckStudyLoadResult(cardDetail: null);
+      return DeckStudyLoadResult(
+        cardDetail: null,
+        refreshedCardsCount: tagCardsCount,
+      );
     }
 
     int? refreshedCardsCount;
@@ -79,6 +93,16 @@ class DeckStudyLegacyServiceRepository implements DeckStudyRepository {
       cardDetail: null,
       refreshedCardsCount: refreshedCardsCount,
     );
+  }
+
+  Future<int?> _loadTagCardsCount(String deckId, String tagId) async {
+    try {
+      return await _getCardsCountFn(deckId, tagId: tagId);
+    } catch (e, s) {
+      logger.w('Failed to load tag card stats deck=$deckId tag=$tagId');
+      logger.e('tag card stats error: $e', stackTrace: s);
+      return null;
+    }
   }
 
   @override

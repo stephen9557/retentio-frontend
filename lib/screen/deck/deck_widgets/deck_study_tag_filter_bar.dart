@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:retentio/l10n/app_localizations.dart';
 import 'package:retentio/models/tag.dart';
+import 'package:retentio/widgets/app_input.dart';
 
 /// Distinguishes an explicit sheet pick from dismiss (which returns null).
 class _TagFilterPick {
@@ -29,6 +30,18 @@ class DeckStudyTagFilterBar extends StatelessWidget {
     onTagSelected(tagId);
   }
 
+  Widget _buildChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ChoiceChip(
+      label: Text(label, overflow: TextOverflow.ellipsis),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
+  }
+
   Future<void> _openSheet(BuildContext context) async {
     final pick = await showModalBottomSheet<_TagFilterPick>(
       context: context,
@@ -46,18 +59,6 @@ class DeckStudyTagFilterBar extends StatelessWidget {
       return;
     }
     _selectTag(pick.tagId);
-  }
-
-  Widget _buildChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return ChoiceChip(
-      label: Text(label, overflow: TextOverflow.ellipsis),
-      selected: selected,
-      onSelected: (_) => onTap(),
-    );
   }
 
   @override
@@ -96,6 +97,7 @@ class DeckStudyTagFilterBar extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 4),
           Material(
             color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(999),
@@ -120,7 +122,7 @@ class DeckStudyTagFilterBar extends StatelessWidget {
   }
 }
 
-class _DeckStudyTagFilterSheet extends StatelessWidget {
+class _DeckStudyTagFilterSheet extends StatefulWidget {
   const _DeckStudyTagFilterSheet({
     required this.tags,
     required this.activeTagId,
@@ -130,11 +132,41 @@ class _DeckStudyTagFilterSheet extends StatelessWidget {
   final String? activeTagId;
 
   @override
+  State<_DeckStudyTagFilterSheet> createState() =>
+      _DeckStudyTagFilterSheetState();
+}
+
+class _DeckStudyTagFilterSheetState extends State<_DeckStudyTagFilterSheet> {
+  late final TextEditingController _searchController;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Tag> get _filteredTags {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.tags;
+    return widget.tags
+        .where((tag) => tag.name.toLowerCase().contains(q))
+        .toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.55;
+    final filtered = _filteredTags;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -163,6 +195,15 @@ class _DeckStudyTagFilterSheet extends StatelessWidget {
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: AppInput(
+                controller: _searchController,
+                hint: loc.tagPickerSearchHint,
+                prefix: const Icon(LucideIcons.search, size: 18),
+                onChanged: (value) => setState(() => _query = value),
+              ),
+            ),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -170,17 +211,28 @@ class _DeckStudyTagFilterSheet extends StatelessWidget {
                 children: [
                   _DeckStudyTagFilterTile(
                     label: loc.filterAll,
-                    selected: activeTagId == null,
+                    selected: widget.activeTagId == null,
                     onTap: () =>
                         Navigator.of(context).pop(_TagFilterPick(null)),
                   ),
-                  for (final tag in tags)
-                    _DeckStudyTagFilterTile(
-                      label: tag.name,
-                      selected: activeTagId == tag.id,
-                      onTap: () =>
-                          Navigator.of(context).pop(_TagFilterPick(tag.id)),
-                    ),
+                  if (filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                      child: Text(
+                        loc.noTags,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  else
+                    for (final tag in filtered)
+                      _DeckStudyTagFilterTile(
+                        label: tag.name,
+                        selected: widget.activeTagId == tag.id,
+                        onTap: () =>
+                            Navigator.of(context).pop(_TagFilterPick(tag.id)),
+                      ),
                 ],
               ),
             ),

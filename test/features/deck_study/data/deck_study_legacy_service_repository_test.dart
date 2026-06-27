@@ -6,6 +6,31 @@ import 'package:retentio/models/tag.dart';
 void main() {
   group('DeckStudyLegacyServiceRepository', () {
     test(
+      'loadNextDueCard loads tag-scoped card count when tag filter is active',
+      () async {
+        var cardsCountCalls = 0;
+        final repository = DeckStudyLegacyServiceRepository(
+          loadNextDueCardFn: (_, {tagId}) async => null,
+          getCardsCountFn: (deckId, {tagId}) async {
+            cardsCountCalls += 1;
+            expect(deckId, 'deck-1');
+            expect(tagId, 'tag-1');
+            return 12;
+          },
+        );
+
+        final result = await repository.loadNextDueCard(
+          deckId: 'deck-1',
+          tagId: 'tag-1',
+        );
+
+        expect(result.cardDetail, isNull);
+        expect(result.refreshedCardsCount, 12);
+        expect(cardsCountCalls, 1);
+      },
+    );
+
+    test(
       'loadNextDueCard skips deck refresh when tag filter has no cards',
       () async {
         var deckDetailCalls = 0;
@@ -15,6 +40,7 @@ void main() {
             throw StateError('getDeckDetail should not be called');
           },
           loadNextDueCardFn: (_, {tagId}) async => null,
+          getCardsCountFn: (_, {tagId}) async => null,
         );
 
         final result = await repository.loadNextDueCard(

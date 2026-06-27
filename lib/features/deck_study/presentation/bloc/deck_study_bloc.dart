@@ -191,7 +191,11 @@ class DeckStudyBloc extends Cubit<DeckStudyState> {
           isLoading: false,
           isHide: false,
           loadingPhase: DeckStudyLoadingPhase.loaded,
-          clearRefreshedCardsCount: true,
+          clearRefreshedCardsCount:
+              state.activeTagId == null && result.refreshedCardsCount == null,
+          refreshedCardsCount: state.activeTagId != null
+              ? (result.refreshedCardsCount ?? state.refreshedCardsCount)
+              : result.refreshedCardsCount,
           minInterval: interval.minInterval,
           maxInterval: interval.maxInterval,
           selectedInterval: interval.midInterval,
@@ -206,9 +210,10 @@ class DeckStudyBloc extends Cubit<DeckStudyState> {
         isLoading: false,
         isHide: false,
         loadingPhase: DeckStudyLoadingPhase.loaded,
-        clearRefreshedCardsCount: state.activeTagId != null,
+        clearRefreshedCardsCount:
+            state.activeTagId == null && result.refreshedCardsCount == null,
         refreshedCardsCount: state.activeTagId != null
-            ? null
+            ? (result.refreshedCardsCount ?? state.refreshedCardsCount)
             : result.refreshedCardsCount,
         minInterval: 0,
         maxInterval: 0,
